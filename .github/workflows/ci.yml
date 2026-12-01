@@ -35,7 +35,7 @@ jobs:
         run: test -z "$(gofmt -l .)"
       - name: govulncheck
         run: |
-          go install golang.org/x/vuln/cmd/govulncheck@latest
+          go -C "${{ github.workspace }}/tools/govulncheck" install golang.org/x/vuln/cmd/govulncheck
           govulncheck ./...
       - name: test (race)
         run: go test -race -count=1 ./...
