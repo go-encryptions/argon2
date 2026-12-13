@@ -17,6 +17,25 @@ failure: `keyLen == 0` panics with `argon2: key length too small`, where
 `x/crypto/argon2` (v0.59.0) crashes with a nil-pointer dereference. As in
 `x/crypto`, `time == 0` and `threads == 0` also panic.
 
+## Bounded entry point
+
+`Key` and `IDKey` trust their caller: they panic on a zero parameter and a
+`memory` of 4 TiB is an allocation, not an error. A caller that takes the
+parameters from a PHC string or a volume header uses `Derive`, which returns an
+error wrapping `ErrParams` before allocating anything:
+
+```go
+key, err := argon2.Derive(argon2.Argon2id, password, salt, argon2.Params{
+	Time: 3, Memory: 64 * 1024, Threads: 4, KeyLen: 32,
+}, argon2.DefaultLimits())
+```
+
+It enforces RFC 9106 section 3.1 (time at least 1, memory at least 8 per lane,
+key length at least 4, salt at least 8 bytes) and the caller's `Limits`, all
+three of which must be set. `Mode` also gives Argon2d, and `Params.Secret` and
+`Params.AssociatedData` give the secret K and associated data X of the RFC;
+the RFC 9106 section 5 vectors (which use both) pass for all three modes.
+
 ## Kernels
 
 | platform | BLAMKA |
@@ -36,7 +55,9 @@ committed assembly is the generator's output.
 The x/crypto test vectors, a differential test of every kernel against the
 portable code on random blocks (including `out` aliasing an input, which
 Argon2's address blocks do), and a test of `Key` and `IDKey` against
-`golang.org/x/crypto/argon2` over several parameter sets.
+`golang.org/x/crypto/argon2` over several parameter sets. `FuzzDerive` compares `Derive` with
+`x/crypto/argon2` and checks that every refusal wraps `ErrParams`; CI fuzzes it
+for 60 s.
 
 ## Performance
 
