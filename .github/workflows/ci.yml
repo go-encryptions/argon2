@@ -44,6 +44,18 @@ jobs:
           go run ./tools/genblamka > /tmp/blamka_arm64.s
           diff /tmp/blamka_arm64.s blamka_arm64.s
 
+  # Fuzzing: Derive against x/crypto/argon2 and its parameter refusals.
+  fuzz:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: '1.27.2'
+          check-latest: true
+          cache: true
+      - run: go test -run '^$' -fuzz '^FuzzDerive$' -fuzztime 60s .
+
   # Targets without a native runner: they must build and vet, and the pure Go
   # fallbacks they select are the code x/crypto/argon2 runs.
   cross:
